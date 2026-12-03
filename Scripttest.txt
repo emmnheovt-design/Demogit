@@ -1,0 +1,492 @@
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local cam = workspace.CurrentCamera
+
+local function getRF(name)
+	local ok, rf = pcall(function()
+		return RS.Packages._Index["sleitnick_knit@1.7.0"].knit.Services.BallService.RF[name]
+	end)
+	if ok and rf then return rf end
+
+	local ok2, rf2 = pcall(function()
+		local packages = RS:FindFirstChild("Packages")
+		if not packages then return nil end
+		local index = packages:FindFirstChild("_Index")
+		if not index then return nil end
+		for _, folder in index:GetChildren() do
+			if folder.Name:find("knit") then
+				local path = folder:FindFirstChild("knit")
+				if path then
+					local svc = path:FindFirstChild("Services") and path.Services:FindFirstChild("BallService")
+					if svc then
+						local folderRF = svc:FindFirstChild("RF")
+						if folderRF then return folderRF:FindFirstChild(name) end
+					end
+				end
+			end
+		end
+		return nil
+	end)
+	return ok2 and rf2 or nil
+end
+
+local CreateHitbox = getRF("CreateHitbox")
+local Interact = getRF("Interact")
+local Jump = getRF("Jump")
+local UpdateTilt = getRF("UpdateTilt")
+
+print("[INIT] CreateHitbox:", CreateHitbox and "FOUND" or "MISSING")
+print("[INIT] Interact:", Interact and "FOUND" or "MISSING")
+print("[INIT] Jump:", Jump and "FOUND" or "MISSING")
+print("[INIT] UpdateTilt:", UpdateTilt and "FOUND" or "MISSING")
+
+local ICONS = {
+	x = "rbxassetid://110786993356448",
+	minimize = "rbxassetid://121304296213645"
+}
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "NexxWare"
+sg.ResetOnSpawn = false
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, 178, 0, 248)
+main.Position = UDim2.new(0.04, 0, 0.28, 0)
+main.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
+main.BackgroundTransparency = 0.22
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = sg
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 12)
+mainCorner.Parent = main
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(160, 185, 230)
+mainStroke.Transparency = 0.62
+mainStroke.Thickness = 1.2
+mainStroke.Parent = main
+
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 38)
+header.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+header.BackgroundTransparency = 0.12
+header.BorderSizePixel = 0
+header.Parent = main
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 12)
+headerCorner.Parent = header
+
+local headerFill = Instance.new("Frame")
+headerFill.Size = UDim2.new(1, 0, 0, 12)
+headerFill.Position = UDim2.new(0, 0, 1, -12)
+headerFill.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+headerFill.BackgroundTransparency = 0.12
+headerFill.BorderSizePixel = 0
+headerFill.Parent = header
+
+local logo = Instance.new("ImageLabel")
+logo.Size = UDim2.new(0, 22, 0, 22)
+logo.Position = UDim2.new(0, 9, 0.5, -11)
+logo.BackgroundTransparency = 1
+logo.Image = "rbxassetid://138256062635702"
+logo.ScaleType = Enum.ScaleType.Fit
+logo.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0, 90, 1, 0)
+title.Position = UDim2.new(0, 36, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "XiLWare"
+title.Font = Enum.Font.FredokaOne
+title.TextSize = 15
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local titleStroke = Instance.new("UIStroke")
+titleStroke.Color = Color3.fromRGB(0, 0, 0)
+titleStroke.Thickness = 1.15
+titleStroke.Parent = title
+
+local minimizeBtn = Instance.new("ImageButton")
+minimizeBtn.Name = "Minimize"
+minimizeBtn.Size = UDim2.new(0, 26, 0, 26)
+minimizeBtn.Position = UDim2.new(1, -32, 0.5, -13)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(35, 42, 58)
+minimizeBtn.BackgroundTransparency = 0.35
+minimizeBtn.Image = ICONS.x
+minimizeBtn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+minimizeBtn.ScaleType = Enum.ScaleType.Fit
+minimizeBtn.Parent = header
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 7)
+minCorner.Parent = minimizeBtn
+
+local minStroke = Instance.new("UIStroke")
+minStroke.Color = Color3.fromRGB(0, 0, 0)
+minStroke.Thickness = 1
+minStroke.Parent = minimizeBtn
+
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Size = UDim2.new(1, -16, 1, -48)
+content.Position = UDim2.new(0, 8, 0, 44)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+local function createToggle(name, y)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 32)
+	row.Position = UDim2.new(0, 0, 0, y)
+	row.BackgroundTransparency = 1
+	row.Parent = content
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(0, 90, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = name
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 14
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = row
+
+	local labelStroke = Instance.new("UIStroke")
+	labelStroke.Color = Color3.fromRGB(0, 0, 0)
+	labelStroke.Thickness = 1.05
+	labelStroke.Parent = label
+
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(0, 42, 0, 22)
+	track.Position = UDim2.new(1, -42, 0.5, -11)
+	track.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+	track.BorderSizePixel = 0
+	track.Parent = row
+
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(1, 0)
+	trackCorner.Parent = track
+
+	local trackStroke = Instance.new("UIStroke")
+	trackStroke.Color = Color3.fromRGB(0, 0, 0)
+	trackStroke.Thickness = 1
+	trackStroke.Parent = track
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.new(0, 18, 0, 18)
+	knob.Position = UDim2.new(0, 2, 0.5, -9)
+	knob.BackgroundColor3 = Color3.fromRGB(245, 245, 250)
+	knob.BorderSizePixel = 0
+	knob.Parent = track
+
+	local knobCorner = Instance.new("UICorner")
+	knobCorner.CornerRadius = UDim.new(1, 0)
+	knobCorner.Parent = knob
+
+	local knobStroke = Instance.new("UIStroke")
+	knobStroke.Color = Color3.fromRGB(0, 0, 0)
+	knobStroke.Thickness = 1
+	knobStroke.Parent = knob
+
+	local state = false
+
+	local function setState(on)
+		state = on
+		local goalPos = on and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)
+		local goalColor = on and Color3.fromRGB(55, 175, 105) or Color3.fromRGB(48, 54, 68)
+		TweenService:Create(knob, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = goalPos}):Play()
+		TweenService:Create(track, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = goalColor}):Play()
+	end
+
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			setState(not state)
+		end
+	end)
+
+	return function()
+		return state
+	end
+end
+
+local tpOn = createToggle("TP", 2)
+local blkOn = createToggle("BALL", 38)
+local spikeOn = createToggle("SPIKE", 74)
+local jumpOn = createToggle("JUMP", 110)
+
+local intervalLabel = Instance.new("TextLabel")
+intervalLabel.Size = UDim2.new(1, 0, 0, 16)
+intervalLabel.Position = UDim2.new(0, 0, 0, 150)
+intervalLabel.BackgroundTransparency = 1
+intervalLabel.Text = "Interval"
+intervalLabel.Font = Enum.Font.FredokaOne
+intervalLabel.TextSize = 12
+intervalLabel.TextColor3 = Color3.fromRGB(190, 205, 225)
+intervalLabel.TextXAlignment = Enum.TextXAlignment.Left
+intervalLabel.Parent = content
+
+local intervalStroke = Instance.new("UIStroke")
+intervalStroke.Color = Color3.fromRGB(0, 0, 0)
+intervalStroke.Thickness = 1
+intervalStroke.Parent = intervalLabel
+
+local tb = Instance.new("TextBox")
+tb.Size = UDim2.new(1, 0, 0, 28)
+tb.Position = UDim2.new(0, 0, 0, 170)
+tb.BackgroundColor3 = Color3.fromRGB(24, 30, 44)
+tb.BackgroundTransparency = 0.2
+tb.Text = "0.05"
+tb.PlaceholderText = "0.05"
+tb.PlaceholderColor3 = Color3.fromRGB(130, 145, 165)
+tb.TextColor3 = Color3.fromRGB(255, 255, 255)
+tb.Font = Enum.Font.FredokaOne
+tb.TextSize = 14
+tb.ClearTextOnFocus = false
+tb.TextXAlignment = Enum.TextXAlignment.Center
+tb.Parent = content
+
+local tbCorner = Instance.new("UICorner")
+tbCorner.CornerRadius = UDim.new(0, 8)
+tbCorner.Parent = tb
+
+local tbStroke = Instance.new("UIStroke")
+tbStroke.Color = Color3.fromRGB(0, 0, 0)
+tbStroke.Thickness = 1.1
+tbStroke.Parent = tb
+
+local minimized = false
+local openSize = UDim2.new(0, 178, 0, 248)
+local closedSize = UDim2.new(0, 178, 0, 38)
+
+minimizeBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	if minimized then
+		content.Visible = false
+		TweenService:Create(main, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = closedSize}):Play()
+		minimizeBtn.Image = ICONS.minimize
+	else
+		content.Visible = true
+		TweenService:Create(main, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = openSize}):Play()
+		minimizeBtn.Image = ICONS.x
+	end
+end)
+
+local dragging = false
+local dragStart, startPos
+
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+	end
+end)
+
+header.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+local jumpState = false
+local lastPrint = 0
+
+local function getBall()
+	for _, v in workspace:GetDescendants() do
+		if typeof(v.Name) == "string" and v.Name:sub(1, 12) == "CLIENT_BALL_" then
+			local part = v:IsA("BasePart") and v or v:FindFirstChildWhichIsA("BasePart", true)
+			if part then
+				local id = v:GetAttribute("ServerId")
+					or part:GetAttribute("ServerId")
+					or v:GetAttribute("Id")
+					or part:GetAttribute("Id")
+					or tonumber(v.Name:sub(13))
+				if id then
+					return part, id
+				end
+			end
+		end
+	end
+	return nil, 0
+end
+
+local function getHRP()
+	local c = player.Character
+	return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getTimestamp()
+	local ok, t = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	if ok and typeof(t) == "number" then return t end
+	return tick()
+end
+
+RunService.Heartbeat:Connect(function()
+	if not tpOn() then return end
+	local ball = select(1, getBall())
+	local hrp = getHRP()
+	if ball and hrp then
+		pcall(function()
+			hrp.CFrame = ball.CFrame
+		end)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		local waitT = tonumber(tb.Text) or 0.05
+		local ball, bid = getBall()
+		local hrp = getHRP()
+		local look = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+		local move = hrp and hrp.CFrame.LookVector or Vector3.zero
+		local tilt = Vector3.new(0, 1, 0)
+		local ts = getTimestamp()
+
+		if blkOn() then
+			if bid == 0 or not ball then
+				if tick() - lastPrint > 1 then
+					print("[BLOCK] No BID / ball found")
+					lastPrint = tick()
+				end
+			elseif not CreateHitbox or not Interact then
+				if tick() - lastPrint > 1 then
+					print("[BLOCK] Missing remote(s)")
+					lastPrint = tick()
+				end
+			else
+				if tick() - lastPrint > 1 then
+					print("[BLOCK] Using BallId:", bid)
+					lastPrint = tick()
+				end
+				local key = "Block" .. math.random(1000000, 9999999)
+				pcall(function()
+					CreateHitbox:InvokeServer({
+						BallId = bid,
+						Charge = 1,
+						Key = key,
+						ClientTimestamp = ts,
+						Move = "Block"
+					})
+				end)
+				pcall(function()
+					Interact:InvokeServer({
+						Charge = 1,
+						Move = "Block",
+						SpecialCharge = 0,
+						TiltDirection = tilt,
+						BallId = bid,
+						MoveDirection = move,
+						Key = key,
+						From = "Client",
+						LookVector = look,
+						Timestamp = ts,
+						ClientCanRunSpecial = false,
+						CustomClient = {}
+					})
+				end)
+				if UpdateTilt then
+					pcall(function()
+						UpdateTilt:InvokeServer(tilt)
+					end)
+				end
+			end
+		end
+
+		if spikeOn() then
+			if bid == 0 or not ball then
+				if tick() - lastPrint > 1 then
+					print("[SPIKE] No BID / ball found")
+					lastPrint = tick()
+				end
+			elseif not Interact then
+				if tick() - lastPrint > 1 then
+					print("[SPIKE] Missing Interact remote")
+					lastPrint = tick()
+				end
+			else
+				if tick() - lastPrint > 1 then
+					print("[SPIKE] Using BallId:", bid)
+					lastPrint = tick()
+				end
+				local realTilt = Vector3.new(look.X, 1, look.Z)
+				pcall(function()
+					Interact:InvokeServer({
+						Charge = 1,
+						Move = "Spike",
+						SpecialCharge = 0,
+						TiltDirection = realTilt,
+						LookVector = look,
+						MoveDirection = move,
+						ClientCanRunSpecial = false,
+						From = "Client",
+						Timestamp = ts,
+						BallId = bid,
+						CustomClient = {}
+					})
+				end)
+				if UpdateTilt then
+					pcall(function()
+						UpdateTilt:InvokeServer(realTilt)
+					end)
+				end
+			end
+		end
+
+		if jumpOn() and Jump then
+			jumpState = not jumpState
+			pcall(function()
+				Jump:InvokeServer(jumpState)
+			end)
+		end
+
+		task.wait(waitT)
+	end
+end)
+
+local RequestJoin =
+	RS.Packages._Index["sleitnick_knit@1.7.0"]
+	.knit.Services.GameService.RF.RequestJoin
+
+local ROUND_DELAY = 2
+local joined = false
+
+local function tryJoin()
+	for pos = 1, 6 do
+		if joined then return end
+		pcall(function()
+			RequestJoin:InvokeServer(1, pos)
+		end)
+	end
+	for pos = 1, 6 do
+		if joined then return end
+		pcall(function()
+			RequestJoin:InvokeServer(2, pos)
+		end)
+	end
+end
+
+while not joined do
+	tryJoin()
+	task.wait(ROUND_DELAY)
+end
